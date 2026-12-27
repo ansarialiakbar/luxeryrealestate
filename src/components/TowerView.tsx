@@ -5,11 +5,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowRight, Loader2, Moon, Sun } from "lucide-react";
 import type { ResidenceDTO } from "@/lib/types";
 
+type InspectionPhase = "idle" | "zooming-in" | "inspecting" | "zooming-out";
+
 interface TowerViewProps {
   residences: ResidenceDTO[];
   onSelectFloor: (residence: ResidenceDTO) => void;
   lastVisitedFloorId?: number | null;
   highlightReturn?: boolean;
+  inspectionPhase?: InspectionPhase;
+  onPhaseChange?: (phase: InspectionPhase) => void;
   onClearReturnHighlight?: () => void;
 }
 
@@ -60,6 +64,9 @@ interface PointerTrack {
 
 const TAP_MAX_DISTANCE_PX = 10;
 const TAP_MAX_DURATION_MS = 350;
+const ZOOM_IN_DURATION_MS = 780;
+const ZOOM_IN_OVERLAP_MS = 685; // ~88% completion for seamless drawer entrance
+const ZOOM_OUT_DURATION_MS = 620;
 
 function detectLowPowerOrTouchOnly(): boolean {
   if (typeof window === "undefined") return true;
@@ -79,10 +86,14 @@ export function TowerView({
   onSelectFloor,
   lastVisitedFloorId = null,
   highlightReturn = false,
+  inspectionPhase = "idle",
+  onPhaseChange,
   onClearReturnHighlight,
 }: TowerViewProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [returningFloorId, setReturningFloorId] = useState<number | null>(null);
+  const [pendingFloorId, setPendingFloorId] = useState<number | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [lighting, setLighting] = useState<"twilight" | "day">("twilight");
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const [parallaxOffset, setParallaxOffset] = useState({ x: 0, y: 0 });
@@ -120,6 +131,12 @@ export function TowerView({
     setDisableParallax(detectLowPowerOrTouchOnly());
     setIsPointerFine(window.matchMedia?.("(pointer: fine)").matches ?? false);
 
+    const updateViewport = () => {
+      setIsMobileViewport(window.innerWidth < 768);
+    };
+    updateViewport();
+    window.addEventListener("resize", updateViewport, { passive: true });
+
     // Handle images already loaded/cached before React hydration attached onLoad
     if (twilightImgRef.current?.complete && twilightImgRef.current.naturalWidth > 0) {
       setImageReady(true);
@@ -129,6 +146,7 @@ export function TowerView({
     }, 1500);
 
     return () => {
+      window.removeEventListener("resize", updateViewport);
       clearTimeout(safetyTimer);
       if (timerRef.current) {
         clearTimeout(timerRef.current);
@@ -138,6 +156,15 @@ export function TowerView({
       }
     };
   }, []);
+
+  // Handle smooth zoom-out return glide before settling to idle + highlighting exited floor
+  useEffect(() => {
+    if (inspectionPhase !== "zooming-out") return;
+    const zoomOutTimer = setTimeout(() => {
+      onPhaseChange?.("idle");
+    }, ZOOM_OUT_DURATION_MS);
+    return () => clearTimeout(zoomOutTimer);
+  }, [inspectionPhase, onPhaseChange]);
 
   // Trigger smooth gold pulse highlight on the exited floor when returning from detail view
   useEffect(() => {
@@ -167,26 +194,61 @@ export function TowerView({
 
   const handleEnterResidence = useCallback(
     (residence: ResidenceDTO) => {
-      if (zoomTarget) return;
+      // Ignore accidental double-taps on the same floor while zooming in
+      if (pendingFloorId === residence.id && zoomTarget?.residence.id === residence.id) {
+        return;
+      }
+
+      // Cancel any active return highlight immediately
       if (highlightTimerRef.current) {
         clearTimeout(highlightTimerRef.current);
         highlightTimerRef.current = null;
       }
+      // If user taps a DIFFERENT floor mid-zoom, cancel previous zoom timer and retarget smoothly
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+
       setReturningFloorId(null);
       onClearReturnHighlight?.();
+      setActiveHotspotId(null);
 
       const originY =
         residence.hoverBandTopPct + residence.hoverBandHeightPct / 2;
       setActiveId(residence.id);
-      setActiveHotspotId(null);
+      setPendingFloorId(residence.id);
       setZoomTarget({ residence, originY });
+      onPhaseChange?.("zooming-in");
 
+      // Open drawer/cutaway at ~88% of zoom-in duration for seamless overlap
       timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        setPendingFloorId(null);
         onSelectFloor(residence);
-      }, 520);
+      }, ZOOM_IN_OVERLAP_MS);
     },
-    [onSelectFloor, onClearReturnHighlight, zoomTarget]
+    [pendingFloorId, zoomTarget, onSelectFloor, onClearReturnHighlight, onPhaseChange]
   );
+
+  // Resolve responsive transform origin & target offset for camera framing
+  const lastVisitedResidence = useMemo(
+    () => residences.find((r) => r.id === lastVisitedFloorId) ?? null,
+    [residences, lastVisitedFloorId]
+  );
+
+  const isZoomingOut = inspectionPhase === "zooming-out" && !!lastVisitedResidence;
+  const zoomOriginX = isMobileViewport ? "50%" : "44%";
+  const zoomOriginY = zoomTarget
+    ? `${zoomTarget.originY}%`
+    : isZoomingOut && lastVisitedResidence
+    ? `${lastVisitedResidence.hoverBandTopPct + lastVisitedResidence.hoverBandHeightPct / 2}%`
+    : "50%";
+
+  // On mobile portrait, bias zoomed frame upward so floor stays visible above bottom sheet;
+  // on desktop, bias slightly left to clear the right-hand spec drawer.
+  const zoomOffsetX = isMobileViewport ? 0 : -48;
+  const zoomOffsetY = isMobileViewport ? -56 : 0;
 
   const handlePointerMoveParallax = (e: React.PointerEvent<HTMLElement>) => {
     if (disableParallax || zoomTarget || e.pointerType === "touch") return;
@@ -296,18 +358,25 @@ export function TowerView({
         )}
       </AnimatePresence>
 
-      {/* Background Tower with Day/Twilight Crossfade + Parallax */}
+      {/* Background Tower with Day/Twilight Crossfade + Eased Camera Zoom */}
       <motion.div
         className="absolute inset-0 will-change-transform touch-pan-y"
         style={{
-          transformOrigin: zoomTarget
-            ? `50% ${zoomTarget.originY}%`
-            : "50% 50%",
+          transformOrigin: `${zoomOriginX} ${zoomOriginY}`,
         }}
-        initial={{ scale: 1.03, opacity: 0.92 }}
+        initial={
+          isZoomingOut
+            ? { scale: isMobileViewport ? 1.75 : 1.9, opacity: 0.92, x: zoomOffsetX, y: zoomOffsetY }
+            : { scale: 1.03, opacity: 0.94 }
+        }
         animate={
           zoomTarget
-            ? { scale: 2.35, opacity: 0 }
+            ? {
+                scale: isMobileViewport ? 2.15 : 2.45,
+                opacity: 0.15,
+                x: zoomOffsetX,
+                y: zoomOffsetY,
+              }
             : {
                 scale: 1.01,
                 opacity: 1,
@@ -317,7 +386,15 @@ export function TowerView({
         }
         transition={
           zoomTarget
-            ? { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+            ? {
+                duration: ZOOM_IN_DURATION_MS / 1000,
+                ease: [0.22, 1, 0.36, 1], // cubic-out / power3.out feel
+              }
+            : isZoomingOut
+            ? {
+                duration: ZOOM_OUT_DURATION_MS / 1000,
+                ease: [0.22, 1, 0.36, 1],
+              }
             : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
         }
       >

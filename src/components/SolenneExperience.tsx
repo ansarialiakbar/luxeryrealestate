@@ -26,6 +26,8 @@ import { ScrollProgressIndicator } from "@/components/ScrollProgressIndicator";
 import { MobileBottomBar } from "@/components/MobileBottomBar";
 import { ToastProvider } from "@/components/ui/toast";
 
+type InspectionPhase = "idle" | "zooming-in" | "inspecting" | "zooming-out";
+
 interface SolenneExperienceProps {
   initialResidences: ResidenceDTO[];
 }
@@ -101,6 +103,8 @@ export function SolenneExperience({
     null
   );
   const [highlightReturn, setHighlightReturn] = useState(false);
+  const [inspectionPhase, setInspectionPhase] =
+    useState<InspectionPhase>("idle");
 
   const [activeTab, setActiveTab] = useState<OverlayTab>(null);
   const [inquiryOpen, setInquiryOpen] = useState(false);
@@ -166,16 +170,23 @@ export function SolenneExperience({
 
   const goToTower = useCallback(() => {
     setActiveTab(null);
+    const exitedId = selectedResidence?.id ?? lastVisitedFloorId;
     if (selectedResidence) {
       setLastVisitedFloorId(selectedResidence.id);
-      setHighlightReturn(true);
     }
     setView("tower");
     setSelectedResidence(null);
     setSelectedRoom(null);
     syncHistory("tower", null, null, "push");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [syncHistory, selectedResidence]);
+
+    if (exitedId != null) {
+      setInspectionPhase("zooming-out");
+      setHighlightReturn(true);
+    } else {
+      setInspectionPhase("idle");
+    }
+  }, [syncHistory, selectedResidence, lastVisitedFloorId]);
 
   const goToFloorplan = useCallback(
     (residence: ResidenceDTO) => {
@@ -184,11 +195,16 @@ export function SolenneExperience({
       setLastVisitedFloorId(residence.id);
       setSelectedResidence(residence);
       setSelectedRoom(null);
+      setInspectionPhase("inspecting");
       setView("floorplan");
       syncHistory("floorplan", residence, null, "push");
     },
     [syncHistory]
   );
+
+  const handlePhaseChange = useCallback((phase: InspectionPhase) => {
+    setInspectionPhase(phase);
+  }, []);
 
   const handleClearReturnHighlight = useCallback(() => {
     setHighlightReturn(false);
@@ -254,6 +270,8 @@ export function SolenneExperience({
                 onSelectFloor={goToFloorplan}
                 lastVisitedFloorId={lastVisitedFloorId}
                 highlightReturn={highlightReturn}
+                inspectionPhase={inspectionPhase}
+                onPhaseChange={handlePhaseChange}
                 onClearReturnHighlight={handleClearReturnHighlight}
               />
               <FeaturedListingsSection
