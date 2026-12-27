@@ -23,6 +23,7 @@ import { MortgageCalculator } from "@/components/MortgageCalculator";
 import { NeighborhoodMapSection } from "@/components/NeighborhoodMapSection";
 import { NewsletterFooter } from "@/components/NewsletterFooter";
 import { ScrollProgressIndicator } from "@/components/ScrollProgressIndicator";
+import { MobileBottomBar } from "@/components/MobileBottomBar";
 import { ToastProvider } from "@/components/ui/toast";
 
 interface SolenneExperienceProps {
@@ -243,8 +244,14 @@ export function SolenneExperience({
               />
               <MortgageCalculator />
               <NeighborhoodMapSection />
-              <NewsletterFooter />
+              <div className="pb-[64px] md:pb-0">
+                <NewsletterFooter />
+              </div>
               <ScrollProgressIndicator />
+              <MobileBottomBar
+                onInspectFloors={() => handleToggleTab("residences")}
+                onBookTour={() => handleOpenTour(null)}
+              />
             </motion.div>
           )}
 
@@ -255,7 +262,7 @@ export function SolenneExperience({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-0 z-30 h-screen w-screen overflow-hidden"
+              className="fixed inset-0 z-30 h-[100dvh] w-full overflow-hidden"
             >
               <FloorplanView
                 residence={selectedResidence}
@@ -273,7 +280,7 @@ export function SolenneExperience({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-0 z-30 h-screen w-screen overflow-hidden"
+              className="fixed inset-0 z-30 h-[100dvh] w-full overflow-hidden"
             >
               <RoomView
                 residence={selectedResidence}

@@ -266,14 +266,17 @@ export function FeaturedListingsSection({
             />
             <motion.aside
               key="drawer-panel"
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              className="glass-panel-strong fixed inset-y-0 right-0 z-[90] flex w-full max-w-xl flex-col overflow-y-auto shadow-[0_0_80px_rgba(0,0,0,0.85)]"
+              initial={{ y: "100%", x: 0 }}
+              animate={{ y: 0, x: 0 }}
+              exit={{ y: "100%", x: 0 }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="glass-panel-strong fixed inset-x-0 bottom-0 z-[90] flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-2xl shadow-[0_0_80px_rgba(0,0,0,0.85)] [-webkit-overflow-scrolling:touch] md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-none md:max-w-xl md:rounded-none"
             >
+              {/* Mobile Sheet Handle */}
+              <div className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-white/25 md:hidden" />
+
               {/* Header */}
-              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#0A0E16]/90 px-6 py-5 backdrop-blur-md">
+              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#0A0E16]/90 px-5 py-4 backdrop-blur-md md:px-6 md:py-5">
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">
                     {selectedListing.badge}
@@ -285,7 +288,7 @@ export function FeaturedListingsSection({
                 <button
                   type="button"
                   onClick={() => setSelectedListing(null)}
-                  className="border border-white/15 p-2 text-[#9BA3B0] transition-colors hover:border-[#D4AF6A] hover:text-[#F5F3EF]"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center border border-white/15 text-[#9BA3B0] transition-colors hover:border-[#D4AF6A] hover:text-[#F5F3EF]"
                   aria-label="Close listing details"
                 >
                   <X className="h-4 w-4" />
@@ -415,7 +418,7 @@ export function FeaturedListingsSection({
                 </div>
 
                 {/* CTAs */}
-                <div className="mt-auto grid grid-cols-1 gap-3 pt-8 sm:grid-cols-2">
+                <div className="mt-auto grid grid-cols-1 gap-3 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -423,7 +426,7 @@ export function FeaturedListingsSection({
                       setSelectedListing(null);
                       onBookViewing(target);
                     }}
-                    className="bg-[#F5F3EF] px-5 py-3.5 text-[10px] font-medium uppercase tracking-[0.2em] text-[#0B0F17] transition-colors hover:bg-[#D4AF6A]"
+                    className="min-h-[46px] bg-[#F5F3EF] px-5 py-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[#0B0F17] transition-colors hover:bg-[#D4AF6A]"
                   >
                     Book Viewing
                   </button>
@@ -431,7 +434,7 @@ export function FeaturedListingsSection({
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 border border-[#D4AF6A]/60 bg-[#D4AF6A]/10 px-5 py-3.5 text-[10px] font-medium uppercase tracking-[0.2em] text-[#D4AF6A] transition-colors hover:bg-[#D4AF6A]/20"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-[#D4AF6A]/60 bg-[#D4AF6A]/10 px-5 py-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[#D4AF6A] transition-colors hover:bg-[#D4AF6A]/20"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     Chat on WhatsApp

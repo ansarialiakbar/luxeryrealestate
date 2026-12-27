@@ -127,7 +127,7 @@ export function CollectionOverlay({
     <AnimatePresence>
       {activeTab && meta && (
         <div
-          className="fixed inset-0 z-40 flex justify-end"
+          className="fixed inset-0 z-40 flex items-end justify-center md:items-stretch md:justify-end"
           role="dialog"
           aria-modal="true"
           aria-label={meta.title}
@@ -143,15 +143,17 @@ export function CollectionOverlay({
             className="absolute inset-0 bg-[#070A10]/65 backdrop-blur-sm"
           />
 
-          {/* Right-side editorial drawer */}
+          {/* Bottom Sheet on Mobile / Right-side Drawer on Desktop */}
           <motion.aside
             key="collection-drawer"
-            initial={{ x: "100%", opacity: 0.9 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: "100%", opacity: 0.9 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-            className="glass-panel-strong relative z-10 flex h-full w-full max-w-2xl flex-col border-y-0 border-r-0 border-l border-white/15 shadow-[-24px_0_80px_rgba(0,0,0,0.65)]"
+            initial={{ y: "100%", opacity: 0.92 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0.92 }}
+            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+            className="glass-panel-strong relative z-10 flex max-h-[88dvh] w-full flex-col rounded-t-2xl border-t border-white/15 shadow-[0_-24px_80px_rgba(0,0,0,0.7)] md:h-full md:max-h-none md:max-w-2xl md:rounded-none md:border-y-0 md:border-r-0 md:border-l md:shadow-[-24px_0_80px_rgba(0,0,0,0.65)]"
           >
+            {/* Mobile Sheet Handle */}
+            <div className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-white/25 md:hidden" />
             {/* Gold hairline accent */}
             <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-gradient-to-b from-transparent via-[#D4AF6A]/45 to-transparent" />
 
@@ -173,7 +175,7 @@ export function CollectionOverlay({
                 type="button"
                 onClick={onClose}
                 aria-label="Close panel"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-white/15 bg-white/[0.03] text-[#9BA3B0] transition-colors hover:border-[#D4AF6A]/60 hover:text-[#F5F3EF] cursor-pointer"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-none border border-white/15 bg-white/[0.03] text-[#9BA3B0] transition-colors hover:border-[#D4AF6A]/60 hover:text-[#F5F3EF] cursor-pointer"
               >
                 <X className="h-4 w-4 stroke-[1.5]" />
               </button>

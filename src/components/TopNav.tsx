@@ -98,19 +98,19 @@ export function TopNav({
           </button>
         </nav>
 
-        {/* Mobile Actions */}
-        <div className="flex md:hidden items-center gap-3">
+        {/* Mobile Actions (min 44px touch targets) */}
+        <div className="flex md:hidden items-center gap-2">
           <button
             type="button"
             onClick={handleTourClick}
-            className="bg-[#F5F3EF] text-[#0B0F17] hover:bg-[#D4AF6A] transition-colors px-3.5 py-2 text-[10px] font-medium tracking-[0.18em] uppercase cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] bg-[#F5F3EF] text-[#0B0F17] hover:bg-[#D4AF6A] transition-colors px-4 text-[10px] font-medium tracking-[0.18em] uppercase cursor-pointer whitespace-nowrap"
           >
             TOUR
           </button>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="p-2 text-[#F5F3EF]/90 hover:text-[#D4AF6A] transition-colors border border-white/15 bg-black/30 cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center text-[#F5F3EF]/90 hover:text-[#D4AF6A] transition-colors border border-white/15 bg-black/30 cursor-pointer"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
           >
