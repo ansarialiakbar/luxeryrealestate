@@ -22,7 +22,9 @@ html,
 body {
   background-color: #070A10;
   color: #F5F3EF;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -35,13 +37,13 @@ body {
 }
 
 .glass-panel-strong {
-  background: rgba(10, 14, 22, 0.86);
+  background: rgba(10, 14, 22, 0.88);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-/* Subtle luxury scrollbar for inner drawers */
+/* Subtle luxury scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -59,14 +61,103 @@ body {
   background: rgba(212, 175, 106, 0.5);
 }
 
+/* Custom Champagne Gold Range Slider */
+.solenne-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+.solenne-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #F5F3EF;
+  border: 2px solid #D4AF6A;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.solenne-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+  background: #D4AF6A;
+}
+
+.solenne-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: #F5F3EF;
+  border: 2px solid #D4AF6A;
+  border-radius: 0;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.solenne-slider::-moz-range-thumb:hover {
+  transform: scale(1.18);
+  background: #D4AF6A;
+}
+
+/* Dark Leaflet overrides */
+.solenne-map .leaflet-container {
+  background: #070A10;
+  font-family: var(--font-inter), "Inter", sans-serif;
+}
+
+.solenne-map .leaflet-popup-content-wrapper {
+  background: rgba(10, 14, 22, 0.92);
+  color: #F5F3EF;
+  border: 1px solid rgba(212, 175, 106, 0.35);
+  border-radius: 0;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+.solenne-map .leaflet-popup-tip {
+  background: rgba(10, 14, 22, 0.92);
+  border: 1px solid rgba(212, 175, 106, 0.35);
+}
+
+.solenne-map .leaflet-control-zoom {
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 0 !important;
+}
+
+.solenne-map .leaflet-control-zoom a {
+  background: rgba(10, 14, 22, 0.85) !important;
+  color: #F5F3EF !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0 !important;
+}
+
+.solenne-map .leaflet-control-zoom a:hover {
+  background: rgba(212, 175, 106, 0.2) !important;
+  color: #D4AF6A !important;
+}
+
+.solenne-map .leaflet-control-attribution {
+  background: rgba(7, 10, 16, 0.65) !important;
+  color: rgba(155, 163, 176, 0.7) !important;
+  font-size: 9px !important;
+}
+
+.solenne-map .leaflet-control-attribution a {
+  color: rgba(212, 175, 106, 0.7) !important;
+}
+
 @keyframes hotspot-pulse {
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.7;
+    opacity: 0.75;
   }
   50% {
-    transform: scale(1.85);
+    transform: scale(1.9);
     opacity: 0;
   }
 }

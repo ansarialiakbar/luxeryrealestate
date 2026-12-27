@@ -37,6 +37,7 @@ export interface InquiryPayload {
   name: string;
   email: string;
   phone?: string;
+  preferredDate?: string;
   message?: string;
 }
 
@@ -45,4 +46,40 @@ export interface InquiryResponse {
   id?: number;
   storage: "neon" | "memory";
   error?: string;
+}
+
+export interface NewsletterPayload {
+  email: string;
+}
+
+export interface NewsletterResponse {
+  ok: boolean;
+  id?: number;
+  storage: "neon" | "memory";
+  duplicate?: boolean;
+  error?: string;
+}
+
+export type ListingMode = "buy" | "rent";
+export type ListingPropertyType = "penthouse" | "residence" | "villa";
+
+export interface FeaturedListing {
+  id: string;
+  residenceId?: number;
+  floorNumber?: number;
+  mode: ListingMode;
+  propertyType: ListingPropertyType;
+  title: string;
+  subtitle: string;
+  location: string;
+  priceValue: number; // USD total for buy, monthly for rent
+  priceLabel: string;
+  bedrooms: number;
+  bathrooms: number;
+  sqft: number;
+  badge: string;
+  description: string;
+  images: string[];
+  amenities: string[];
+  coordinates: [number, number];
 }

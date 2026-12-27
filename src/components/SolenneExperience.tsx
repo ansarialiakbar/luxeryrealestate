@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { InquiryType, ResidenceDTO, RoomDTO, ViewState } from "@/lib/types";
+import type {
+  FeaturedListing,
+  InquiryType,
+  ResidenceDTO,
+  RoomDTO,
+  ViewState,
+} from "@/lib/types";
 import { TopNav } from "@/components/TopNav";
 import { TowerView } from "@/components/TowerView";
 import { FloorplanView } from "@/components/FloorplanView";
@@ -12,6 +18,12 @@ import {
   CollectionOverlay,
   type OverlayTab,
 } from "@/components/CollectionOverlay";
+import { FeaturedListingsSection } from "@/components/FeaturedListingsSection";
+import { MortgageCalculator } from "@/components/MortgageCalculator";
+import { NeighborhoodMapSection } from "@/components/NeighborhoodMapSection";
+import { NewsletterFooter } from "@/components/NewsletterFooter";
+import { ScrollProgressIndicator } from "@/components/ScrollProgressIndicator";
+import { ToastProvider } from "@/components/ui/toast";
 
 interface SolenneExperienceProps {
   initialResidences: ResidenceDTO[];
@@ -116,6 +128,19 @@ export function SolenneExperience({
     return () => window.removeEventListener("popstate", handlePopState);
   }, [initialResidences]);
 
+  // Lock body scroll only inside full-bleed spatial views ('floorplan' | 'room')
+  useEffect(() => {
+    if (view === "tower") {
+      document.body.style.overflowY = "auto";
+    } else {
+      window.scrollTo({ top: 0 });
+      document.body.style.overflowY = "hidden";
+    }
+    return () => {
+      document.body.style.overflowY = "auto";
+    };
+  }, [view]);
+
   const syncHistory = useCallback(
     (
       nextView: ViewState,
@@ -140,6 +165,7 @@ export function SolenneExperience({
     setSelectedResidence(null);
     setSelectedRoom(null);
     syncHistory("tower", null, null, "push");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [syncHistory]);
 
   const goToFloorplan = useCallback(
@@ -169,6 +195,15 @@ export function SolenneExperience({
     setInquiryOpen(true);
   }, []);
 
+  const handleBookListingViewing = useCallback(
+    (listing: FeaturedListing) => {
+      const matched =
+        initialResidences.find((r) => r.id === listing.residenceId) ?? null;
+      handleOpenTour(matched);
+    },
+    [initialResidences, handleOpenTour]
+  );
+
   const handleOpenFloorPlanRequest = useCallback((residence: ResidenceDTO) => {
     setInquiryType("floor_plan");
     setInquiryResidence(residence);
@@ -180,85 +215,94 @@ export function SolenneExperience({
   }, []);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#070A10] text-[#F5F3EF]">
-      <TopNav
-        activeTab={activeTab}
-        onGoHome={goToTower}
-        onOpenTab={handleToggleTab}
-        onRequestTour={() => handleOpenTour(selectedResidence)}
-      />
+    <ToastProvider>
+      <main className="relative min-h-screen w-full bg-[#070A10] text-[#F5F3EF]">
+        <TopNav
+          activeTab={activeTab}
+          onGoHome={goToTower}
+          onOpenTab={handleToggleTab}
+          onRequestTour={() => handleOpenTour(selectedResidence)}
+        />
 
-      <AnimatePresence mode="wait">
-        {view === "tower" && (
-          <motion.div
-            key="view-tower"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full"
-          >
-            <TowerView
-              residences={initialResidences}
-              onSelectFloor={goToFloorplan}
-            />
-          </motion.div>
-        )}
+        <AnimatePresence mode="wait">
+          {view === "tower" && (
+            <motion.div
+              key="view-tower"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full"
+            >
+              <TowerView
+                residences={initialResidences}
+                onSelectFloor={goToFloorplan}
+              />
+              <FeaturedListingsSection
+                onBookViewing={handleBookListingViewing}
+              />
+              <MortgageCalculator />
+              <NeighborhoodMapSection />
+              <NewsletterFooter />
+              <ScrollProgressIndicator />
+            </motion.div>
+          )}
 
-        {view === "floorplan" && selectedResidence && (
-          <motion.div
-            key={`view-floorplan-${selectedResidence.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full"
-          >
-            <FloorplanView
-              residence={selectedResidence}
-              onSelectRoom={goToRoom}
-              onBackToTower={goToTower}
-              onRequestFloorPlan={handleOpenFloorPlanRequest}
-            />
-          </motion.div>
-        )}
+          {view === "floorplan" && selectedResidence && (
+            <motion.div
+              key={`view-floorplan-${selectedResidence.id}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-0 z-30 h-screen w-screen overflow-hidden"
+            >
+              <FloorplanView
+                residence={selectedResidence}
+                onSelectRoom={goToRoom}
+                onBackToTower={goToTower}
+                onRequestFloorPlan={handleOpenFloorPlanRequest}
+              />
+            </motion.div>
+          )}
 
-        {view === "room" && selectedResidence && selectedRoom && (
-          <motion.div
-            key={`view-room-${selectedResidence.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full"
-          >
-            <RoomView
-              residence={selectedResidence}
-              room={selectedRoom}
-              onSelectRoom={goToRoom}
-              onBackToFloorplan={() => goToFloorplan(selectedResidence)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {view === "room" && selectedResidence && selectedRoom && (
+            <motion.div
+              key={`view-room-${selectedResidence.id}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-0 z-30 h-screen w-screen overflow-hidden"
+            >
+              <RoomView
+                residence={selectedResidence}
+                room={selectedRoom}
+                onSelectRoom={goToRoom}
+                onBackToFloorplan={() => goToFloorplan(selectedResidence)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      <CollectionOverlay
-        activeTab={activeTab}
-        onClose={() => setActiveTab(null)}
-        residences={initialResidences}
-        onSelectResidence={goToFloorplan}
-        onRequestTour={(residence) => {
-          setActiveTab(null);
-          handleOpenTour(residence ?? null);
-        }}
-      />
+        <CollectionOverlay
+          activeTab={activeTab}
+          onClose={() => setActiveTab(null)}
+          residences={initialResidences}
+          onSelectResidence={goToFloorplan}
+          onRequestTour={(residence) => {
+            setActiveTab(null);
+            handleOpenTour(residence ?? null);
+          }}
+        />
 
-      <InquiryModal
-        open={inquiryOpen}
-        onOpenChange={setInquiryOpen}
-        inquiryType={inquiryType}
-        residence={inquiryResidence}
-      />
-    </main>
+        <InquiryModal
+          open={inquiryOpen}
+          onOpenChange={setInquiryOpen}
+          inquiryType={inquiryType}
+          residence={inquiryResidence}
+        />
+      </main>
+    </ToastProvider>
   );
 }

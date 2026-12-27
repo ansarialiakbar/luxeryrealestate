@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/toast";
 
 export interface InquiryModalProps {
   open: boolean;
@@ -42,10 +43,12 @@ export function InquiryModal({
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
+  const [preferredDate, setPreferredDate] = React.useState("");
   const [message, setMessage] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
+  const { toast } = useToast();
 
   React.useEffect(() => {
     if (open) {
@@ -86,6 +89,7 @@ export function InquiryModal({
       name: trimmedName,
       email: trimmedEmail,
       phone: phone.trim() || undefined,
+      preferredDate: preferredDate.trim() || undefined,
       message: message.trim() || undefined,
     };
 
@@ -100,20 +104,29 @@ export function InquiryModal({
       const data = (await res.json().catch(() => null)) as InquiryResponse | null;
 
       if (!res.ok || !data?.ok) {
-        setError(
+        const msg =
           data?.error ||
-            "We could not complete your request at this moment. Please try again."
-        );
+          "We could not complete your request at this moment. Please try again.";
+        setError(msg);
+        toast({ title: "Submission Failed", description: msg, variant: "error" });
         return;
       }
 
       setSubmitted(true);
+      toast({
+        title: isFloorPlan ? "Dossier Requested" : "Private Tour Scheduled",
+        description: `Thank you, ${trimmedName}. Our concierge will reach out shortly.`,
+        variant: "success",
+      });
       setName("");
       setEmail("");
       setPhone("");
+      setPreferredDate("");
       setMessage("");
     } catch {
-      setError("Network error while submitting your inquiry. Please try again.");
+      const msg = "Network error while submitting your inquiry. Please try again.";
+      setError(msg);
+      toast({ title: "Network Error", description: msg, variant: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -245,6 +258,26 @@ export function InquiryModal({
                   />
                 </div>
               </div>
+
+              {!isFloorPlan && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="inquiry-date"
+                    className="block font-sans text-[10px] uppercase tracking-[0.18em] text-[#9BA3B0]"
+                  >
+                    Preferred Viewing Date
+                  </label>
+                  <Input
+                    id="inquiry-date"
+                    name="preferredDate"
+                    type="date"
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    disabled={submitting}
+                    className="[color-scheme:dark]"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label

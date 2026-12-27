@@ -11,6 +11,7 @@ const inquirySchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
   email: z.string().trim().email("A valid email address is required").max(180),
   phone: z.string().trim().max(64).optional().or(z.literal("")),
+  preferredDate: z.string().trim().max(64).optional().or(z.literal("")),
   message: z.string().trim().max(2000).optional().or(z.literal("")),
   residenceId: z.number().int().positive().nullable().optional(),
 });
@@ -21,6 +22,7 @@ interface MemoryInquiry {
   name: string;
   email: string;
   phone: string | null;
+  preferredDate: string | null;
   message: string | null;
   residenceId: number | null;
   createdAt: string;
@@ -55,6 +57,7 @@ export async function POST(request: Request) {
 
   const data = parsed.data;
   const phone = data.phone ? data.phone : null;
+  const preferredDate = data.preferredDate ? data.preferredDate : null;
   const message = data.message ? data.message : null;
   const residenceId = data.residenceId ?? null;
 
@@ -68,6 +71,7 @@ export async function POST(request: Request) {
           name: data.name,
           email: data.email,
           phone,
+          preferredDate,
           message,
         })
         .returning({ id: inquiries.id });
@@ -93,6 +97,7 @@ export async function POST(request: Request) {
     name: data.name,
     email: data.email,
     phone,
+    preferredDate,
     message,
     residenceId,
     createdAt: new Date().toISOString(),

@@ -47,7 +47,14 @@ export const inquiries = pgTable("inquiries", {
   name: varchar("name", { length: 120 }).notNull(),
   email: varchar("email", { length: 180 }).notNull(),
   phone: varchar("phone", { length: 64 }),
+  preferredDate: varchar("preferred_date", { length: 64 }),
   message: text("message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const newsletterSignups = pgTable("newsletter_signups", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 180 }).notNull().unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -57,3 +64,4 @@ export type RoomRow = typeof rooms.$inferSelect;
 export type NewRoomRow = typeof rooms.$inferInsert;
 export type InquiryRow = typeof inquiries.$inferSelect;
 export type NewInquiryRow = typeof inquiries.$inferInsert;
+export type NewsletterSignupRow = typeof newsletterSignups.$inferSelect;
