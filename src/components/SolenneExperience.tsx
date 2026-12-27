@@ -97,6 +97,10 @@ export function SolenneExperience({
   const [selectedResidence, setSelectedResidence] =
     useState<ResidenceDTO | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<RoomDTO | null>(null);
+  const [lastVisitedFloorId, setLastVisitedFloorId] = useState<number | null>(
+    null
+  );
+  const [highlightReturn, setHighlightReturn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<OverlayTab>(null);
   const [inquiryOpen, setInquiryOpen] = useState(false);
@@ -162,16 +166,22 @@ export function SolenneExperience({
 
   const goToTower = useCallback(() => {
     setActiveTab(null);
+    if (selectedResidence) {
+      setLastVisitedFloorId(selectedResidence.id);
+      setHighlightReturn(true);
+    }
     setView("tower");
     setSelectedResidence(null);
     setSelectedRoom(null);
     syncHistory("tower", null, null, "push");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [syncHistory]);
+  }, [syncHistory, selectedResidence]);
 
   const goToFloorplan = useCallback(
     (residence: ResidenceDTO) => {
       setActiveTab(null);
+      setHighlightReturn(false);
+      setLastVisitedFloorId(residence.id);
       setSelectedResidence(residence);
       setSelectedRoom(null);
       setView("floorplan");
@@ -179,6 +189,10 @@ export function SolenneExperience({
     },
     [syncHistory]
   );
+
+  const handleClearReturnHighlight = useCallback(() => {
+    setHighlightReturn(false);
+  }, []);
 
   const goToRoom = useCallback(
     (room: RoomDTO) => {
@@ -238,6 +252,9 @@ export function SolenneExperience({
               <TowerView
                 residences={initialResidences}
                 onSelectFloor={goToFloorplan}
+                lastVisitedFloorId={lastVisitedFloorId}
+                highlightReturn={highlightReturn}
+                onClearReturnHighlight={handleClearReturnHighlight}
               />
               <FeaturedListingsSection
                 onBookViewing={handleBookListingViewing}

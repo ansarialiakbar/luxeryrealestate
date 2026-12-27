@@ -8,6 +8,9 @@ import type { ResidenceDTO } from "@/lib/types";
 interface TowerViewProps {
   residences: ResidenceDTO[];
   onSelectFloor: (residence: ResidenceDTO) => void;
+  lastVisitedFloorId?: number | null;
+  highlightReturn?: boolean;
+  onClearReturnHighlight?: () => void;
 }
 
 interface TowerHotspot {
@@ -71,8 +74,15 @@ function detectLowPowerOrTouchOnly(): boolean {
   return false;
 }
 
-export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
+export function TowerView({
+  residences,
+  onSelectFloor,
+  lastVisitedFloorId = null,
+  highlightReturn = false,
+  onClearReturnHighlight,
+}: TowerViewProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [returningFloorId, setReturningFloorId] = useState<number | null>(null);
   const [lighting, setLighting] = useState<"twilight" | "day">("twilight");
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const [parallaxOffset, setParallaxOffset] = useState({ x: 0, y: 0 });
@@ -86,6 +96,7 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
   } | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const twilightImgRef = useRef<HTMLImageElement | null>(null);
   const pointerTrackRef = useRef<PointerTrack | null>(null);
   const handledPointerTapRef = useRef(false);
@@ -122,12 +133,48 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
     };
   }, []);
+
+  // Trigger smooth gold pulse highlight on the exited floor when returning from detail view
+  useEffect(() => {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+
+    if (highlightReturn && lastVisitedFloorId != null) {
+      setReturningFloorId(lastVisitedFloorId);
+      highlightTimerRef.current = setTimeout(() => {
+        setReturningFloorId(null);
+        onClearReturnHighlight?.();
+        highlightTimerRef.current = null;
+      }, 3200);
+    } else {
+      setReturningFloorId(null);
+    }
+
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, [highlightReturn, lastVisitedFloorId, onClearReturnHighlight]);
 
   const handleEnterResidence = useCallback(
     (residence: ResidenceDTO) => {
       if (zoomTarget) return;
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+      setReturningFloorId(null);
+      onClearReturnHighlight?.();
+
       const originY =
         residence.hoverBandTopPct + residence.hoverBandHeightPct / 2;
       setActiveId(residence.id);
@@ -138,7 +185,7 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
         onSelectFloor(residence);
       }, 520);
     },
-    [onSelectFloor, zoomTarget]
+    [onSelectFloor, onClearReturnHighlight, zoomTarget]
   );
 
   const handlePointerMoveParallax = (e: React.PointerEvent<HTMLElement>) => {
@@ -303,6 +350,7 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
         <div className="absolute inset-y-0 left-[6%] right-[6%] sm:left-[26%] sm:right-[26%] lg:left-[38%] lg:right-[38%] z-10 touch-pan-y">
           {sortedResidences.map((residence) => {
             const isHovered = activeId === residence.id;
+            const isReturning = returningFloorId === residence.id && !zoomTarget;
             return (
               <button
                 key={residence.id}
@@ -314,6 +362,10 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
                   if (isPointerFine && !zoomTarget) {
                     setActiveId(residence.id);
                     setActiveHotspotId(null);
+                    if (returningFloorId && returningFloorId !== residence.id) {
+                      setReturningFloorId(null);
+                      onClearReturnHighlight?.();
+                    }
                   }
                 }}
                 onMouseLeave={() => {
@@ -343,12 +395,30 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
                 aria-label={`Floor ${residence.floorNumber}: ${residence.title}, ${residence.priceLabel}`}
               >
                 <span
-                  className={`block h-full w-full transition-all duration-300 ${
+                  className={`pointer-events-none block h-full w-full transition-all duration-500 ${
                     isHovered
-                      ? "bg-gradient-to-r from-transparent via-[#D4AF6A]/30 to-transparent border-y border-[#D4AF6A]/65 shadow-[0_0_40px_rgba(212,175,106,0.35)]"
+                      ? "bg-gradient-to-r from-transparent via-[#D4AF6A]/32 to-transparent border-y border-[#D4AF6A]/70 shadow-[0_0_40px_rgba(212,175,106,0.4)]"
+                      : isReturning
+                      ? "bg-gradient-to-r from-transparent via-[#D4AF6A]/38 to-transparent border-y border-[#D4AF6A] shadow-[0_0_52px_rgba(212,175,106,0.55)] animate-pulse"
                       : "bg-transparent border-y border-transparent"
                   }`}
                 />
+
+                {/* Minimal Floating "Just Viewed" Badge (pointer-events-none so taps pass straight through) */}
+                <AnimatePresence>
+                  {isReturning && (
+                    <motion.span
+                      key={`just-viewed-${residence.id}`}
+                      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="pointer-events-none absolute left-1/2 -top-8 z-30 -translate-x-1/2 whitespace-nowrap border border-[#D4AF6A]/70 bg-[#0A0E16]/90 px-3 py-1 text-[9px] font-medium uppercase tracking-[0.2em] text-[#D4AF6A] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+                    >
+                      Floor {residence.floorNumber} · Just Viewed
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </button>
             );
           })}
@@ -554,7 +624,8 @@ export function TowerView({ residences, onSelectFloor }: TowerViewProps) {
         aria-label="Quick floor selector"
       >
         {sortedResidences.map((residence) => {
-          const isActive = activeId === residence.id;
+          const isActive =
+            activeId === residence.id || returningFloorId === residence.id;
           return (
             <button
               key={residence.id}
