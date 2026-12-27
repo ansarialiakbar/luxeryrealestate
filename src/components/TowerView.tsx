@@ -250,6 +250,32 @@ export function TowerView({
   const zoomOffsetX = isMobileViewport ? 0 : -48;
   const zoomOffsetY = isMobileViewport ? -56 : 0;
 
+  // Floating HUD floor badge synced with inspectionPhase
+  const badgeResidence =
+    inspectionPhase === "zooming-in" && zoomTarget
+      ? zoomTarget.residence
+      : inspectionPhase === "zooming-out" && lastVisitedResidence
+      ? lastVisitedResidence
+      : null;
+
+  const badgeMode =
+    inspectionPhase === "zooming-in"
+      ? "zooming-in"
+      : inspectionPhase === "zooming-out"
+      ? "zooming-out"
+      : null;
+
+  const getAvailabilityMeta = (status: string) => {
+    const normalized = status.toUpperCase();
+    if (normalized.includes("SOLD")) {
+      return { dotClass: "bg-[#9BA3B0]/70", label: "Sold Out" };
+    }
+    if (normalized.includes("RESERV") || normalized.includes("LIMIT")) {
+      return { dotClass: "bg-amber-400", label: "1 Reserved" };
+    }
+    return { dotClass: "bg-emerald-400", label: "Available" };
+  };
+
   const handlePointerMoveParallax = (e: React.PointerEvent<HTMLElement>) => {
     if (disableParallax || zoomTarget || e.pointerType === "touch") return;
     const x = (e.clientX / window.innerWidth - 0.5) * -10;
@@ -562,6 +588,50 @@ export function TowerView({
         }`}
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#070A10]/90 via-[#070A10]/35 to-transparent z-20" />
+
+      {/* Minimal Floating Top-Center Floor HUD Badge (synced with inspectionPhase) */}
+      <div
+        className="pointer-events-none fixed left-1/2 top-[max(5.25rem,calc(env(safe-area-inset-top)+4.75rem))] z-40 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2"
+        aria-live="polite"
+      >
+        <AnimatePresence mode="wait">
+          {badgeResidence && badgeMode && (() => {
+            const avail = getAvailabilityMeta(badgeResidence.status);
+            const floorLabel =
+              badgeResidence.type === "penthouse"
+                ? `Penthouse Level · ${badgeResidence.floorNumber}`
+                : `Floor ${badgeResidence.floorNumber}`;
+
+            return (
+              <motion.div
+                key={`hud-badge-${badgeResidence.id}-${badgeMode}`}
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex items-center gap-3 whitespace-nowrap border border-[#C5A880]/45 bg-[#0B0B0D]/72 px-4 py-2 text-[#F5F3EF] backdrop-blur-md shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
+              >
+                <span className="font-sans text-[11px] font-medium uppercase tracking-[0.18em] text-[#F5F3EF]">
+                  {floorLabel}
+                </span>
+                <span className="h-3 w-px bg-white/15" />
+                {badgeMode === "zooming-out" ? (
+                  <span className="font-sans text-[10px] font-medium uppercase tracking-[0.18em] text-[#C5A880]">
+                    Just Viewed
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 font-sans text-[10px] uppercase tracking-[0.16em] text-[#F5F3EF]/90">
+                    <span
+                      className={`h-2 w-2 rounded-full ${avail.dotClass} shadow-[0_0_8px_currentColor]`}
+                    />
+                    {avail.label}
+                  </span>
+                )}
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>
+      </div>
 
       {/* Floating Day / Twilight Lighting Switch (44px tall touch targets) */}
       <div className="glass-panel absolute left-4 top-[82px] z-30 inline-flex items-center p-1 sm:left-8 lg:left-12">
