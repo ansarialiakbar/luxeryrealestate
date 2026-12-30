@@ -139,6 +139,8 @@ function padIndex(idx: number): string {
 interface WalkthroughFrame {
   stage: TourStage;
   roomIndex: number;
+  prevRoomIndex: number;
+  transitionProgress: number; // 0..1 crossfade from prevRoom -> roomIndex during indoor walk
   roomProgress: number; // 0..1 within current room hold/walk
   overallProgress: number; // 0..100
   cutawayX: number; // %
@@ -150,6 +152,10 @@ interface WalkthroughFrame {
   interiorPanY: number; // %
   interiorScale: number;
   interiorYawDeg: number;
+  prevPanX: number;
+  prevPanY: number;
+  prevScale: number;
+  prevYawDeg: number;
   swayY: number; // px
   swayRollDeg: number;
   isWalkingTransition: boolean;
@@ -158,6 +164,8 @@ interface WalkthroughFrame {
 const IDLE_FRAME: WalkthroughFrame = {
   stage: "idle",
   roomIndex: -1,
+  prevRoomIndex: -1,
+  transitionProgress: 1,
   roomProgress: 0,
   overallProgress: 0,
   cutawayX: 0,
@@ -169,6 +177,10 @@ const IDLE_FRAME: WalkthroughFrame = {
   interiorPanY: 0,
   interiorScale: 1.1,
   interiorYawDeg: 0,
+  prevPanX: 0,
+  prevPanY: 0,
+  prevScale: 1.1,
+  prevYawDeg: 0,
   swayY: 0,
   swayRollDeg: 0,
   isWalkingTransition: false,
@@ -225,11 +237,9 @@ export function FloorplanView({
       const end = holdStart + sweep.holdDurationMs;
 
       const prev = i > 0 ? sortedRooms[i - 1] : room;
-      // Curved hallway control point slightly biased toward the center corridor (50, 48)
-      const midX = (prev.hotspotX + room.hotspotX) / 2;
-      const midY = (prev.hotspotY + room.hotspotY) / 2;
-      const ctrlX = lerp(midX, 50, 0.55);
-      const ctrlY = lerp(midY, 48, 0.55);
+      // Direct indoor walkway midpoint (never pull back toward the full-floor center overview)
+      const ctrlX = (prev.hotspotX + room.hotspotX) / 2;
+      const ctrlY = (prev.hotspotY + room.hotspotY) / 2;
 
       segments.push({
         room,
@@ -322,6 +332,8 @@ export function FloorplanView({
         setFrame({
           stage: "drop-in",
           roomIndex: 0,
+          prevRoomIndex: -1,
+          transitionProgress: 1,
           roomProgress: p,
           overallProgress,
           cutawayX: lerp(0, dx, p),
@@ -333,6 +345,10 @@ export function FloorplanView({
           interiorPanY: firstSweep.panStartY,
           interiorScale: lerp(firstSweep.scaleStart + 0.08, firstSweep.scaleStart, p),
           interiorYawDeg: firstSweep.yawStartDeg,
+          prevPanX: firstSweep.panStartX,
+          prevPanY: firstSweep.panStartY,
+          prevScale: firstSweep.scaleStart,
+          prevYawDeg: firstSweep.yawStartDeg,
           swayY: Math.sin(tSec * 2.1) * 1.4 * p,
           swayRollDeg: Math.sin(tSec * 1.3) * 0.14 * p,
           isWalkingTransition: false,
@@ -362,6 +378,8 @@ export function FloorplanView({
         setFrame({
           stage: "exit",
           roomIndex: lastSeg.index,
+          prevRoomIndex: -1,
+          transitionProgress: 1,
           roomProgress: rawP,
           overallProgress,
           cutawayX: lerp(lastX, 0, p),
@@ -373,6 +391,10 @@ export function FloorplanView({
           interiorPanY: lastSeg.sweep.panEndY,
           interiorScale: lerp(lastSeg.sweep.scaleEnd, lastSeg.sweep.scaleStart, p),
           interiorYawDeg: lerp(lastSeg.sweep.yawEndDeg, 0, p),
+          prevPanX: lastSeg.sweep.panEndX,
+          prevPanY: lastSeg.sweep.panEndY,
+          prevScale: lastSeg.sweep.scaleEnd,
+          prevYawDeg: lastSeg.sweep.yawEndDeg,
           swayY: Math.sin(tSec * 1.8) * 1.5 * swayDecay,
           swayRollDeg: Math.sin(tSec * 1.1) * 0.12 * swayDecay,
           isWalkingTransition: false,
@@ -387,41 +409,45 @@ export function FloorplanView({
         lastSeg;
 
       if (elapsed < seg.holdStart) {
-        // Corridor glide along curved quadratic Bezier spline from previous room -> next room
+        // Direct eye-level indoor walk from previous room -> next room (ZERO pull-back to overview)
         const rawW = clamp(
           (elapsed - seg.walkStart) / Math.max(1, seg.holdStart - seg.walkStart),
           0,
           1
         );
         const w = easeInOutCubic(rawW);
+        const prevSeg = seg.index > 0 ? timeline.segments[seg.index - 1] : seg;
 
-        // Look-ahead along the curved path inside the floorplate
+        // Track underlying cutaway smoothly at CONSTANT indoor scale (never pulls back)
         const hx = quadBezier(seg.fromX, seg.ctrlX, seg.room.hotspotX, w);
         const hy = quadBezier(seg.fromY, seg.ctrlY, seg.room.hotspotY, w);
         const dx = clamp((50 - hx) * targetCutScale * 0.72, -32, 32);
         const dy = clamp((50 - hy) * targetCutScale * 0.72, -26, 26);
 
-        // Smooth dip-and-dissolve simulating walking through a doorway into the next room
-        const dissolveDip = Math.abs(rawW * 2 - 1); // 1 -> 0 -> 1
-        const headTurnLead = lerp(0, seg.sweep.yawStartDeg, w);
-
+        // Keep interiorOpacity locked at 1 while directly crossfading previous room -> next room
         setFrame({
           stage: "walking",
           roomIndex: seg.index,
+          prevRoomIndex: prevSeg.index,
+          transitionProgress: w,
           roomProgress: rawW,
           overallProgress,
           cutawayX: dx,
           cutawayY: dy,
-          cutawayScale: targetCutScale - 0.18 * (1 - dissolveDip),
-          cutawayPitchDeg: 3.8,
-          interiorOpacity: clamp(0.18 + dissolveDip * 0.82, 0, 1),
-          interiorPanX: lerp(0, seg.sweep.panStartX, w),
-          interiorPanY: lerp(0, seg.sweep.panStartY, w),
-          interiorScale: lerp(seg.sweep.scaleStart + 0.04, seg.sweep.scaleStart, w),
-          interiorYawDeg: headTurnLead,
-          // Slightly livelier footstep rhythm while walking between rooms
-          swayY: Math.sin(tSec * 5.2) * seg.sweep.swayAmpPx * 1.15,
-          swayRollDeg: Math.sin(tSec * 2.6) * 0.35,
+          cutawayScale: targetCutScale,
+          cutawayPitchDeg: 4.2,
+          interiorOpacity: 1,
+          interiorPanX: lerp(seg.sweep.panStartX - 2.4, seg.sweep.panStartX, w),
+          interiorPanY: seg.sweep.panStartY,
+          interiorScale: lerp(seg.sweep.scaleStart + 0.05, seg.sweep.scaleStart, w),
+          interiorYawDeg: lerp(seg.sweep.yawStartDeg * 1.25, seg.sweep.yawStartDeg, w),
+          prevPanX: lerp(prevSeg.sweep.panEndX, prevSeg.sweep.panEndX + 2.2, w),
+          prevPanY: prevSeg.sweep.panEndY,
+          prevScale: lerp(prevSeg.sweep.scaleEnd, prevSeg.sweep.scaleEnd + 0.06, w),
+          prevYawDeg: lerp(prevSeg.sweep.yawEndDeg, prevSeg.sweep.yawEndDeg * 1.2, w),
+          // Gentle footstep rhythm while walking straight into the next room
+          swayY: Math.sin(tSec * 5.0) * (seg.sweep.swayAmpPx * 1.05),
+          swayRollDeg: Math.sin(tSec * 2.5) * 0.3,
           isWalkingTransition: true,
         });
       } else {
@@ -439,17 +465,23 @@ export function FloorplanView({
         setFrame({
           stage: "walking",
           roomIndex: seg.index,
+          prevRoomIndex: -1,
+          transitionProgress: 1,
           roomProgress: rawH,
           overallProgress,
           cutawayX: dx,
           cutawayY: dy,
-          cutawayScale: targetCutScale + h * 0.06,
-          cutawayPitchDeg: 3.6,
+          cutawayScale: targetCutScale,
+          cutawayPitchDeg: 4.2,
           interiorOpacity: 1,
           interiorPanX: lerp(seg.sweep.panStartX, seg.sweep.panEndX, h),
           interiorPanY: lerp(seg.sweep.panStartY, seg.sweep.panEndY, h),
           interiorScale: lerp(seg.sweep.scaleStart, seg.sweep.scaleEnd, h),
           interiorYawDeg: lerp(seg.sweep.yawStartDeg, seg.sweep.yawEndDeg, h),
+          prevPanX: seg.sweep.panStartX,
+          prevPanY: seg.sweep.panStartY,
+          prevScale: seg.sweep.scaleStart,
+          prevYawDeg: seg.sweep.yawStartDeg,
           // Gentle breathing/handheld gimbal sway (no motion sickness)
           swayY:
             Math.sin(tSec * 2.1) * (seg.sweep.swayAmpPx * 0.72) +
@@ -707,40 +739,70 @@ export function FloorplanView({
             })}
           </div>
 
-          {/* First-Person Handheld / Gimbal Eye-Level Walkthrough Overlay */}
-          {isTourActive && activeTourRoom && (
-            <div
-              className="pointer-events-none fixed inset-0 top-[72px] z-20 overflow-hidden md:absolute md:inset-3 lg:inset-6 md:border md:border-[#C5A880]/30 md:shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
-              style={{
-                opacity: frame.interiorOpacity,
-              }}
-            >
+          {/* First-Person Handheld / Gimbal Eye-Level Walkthrough Overlay (dual-layer indoor crossfade — ZERO pull-backs) */}
+          {isTourActive && activeTourRoom && (() => {
+            const prevTourRoom =
+              frame.isWalkingTransition &&
+              frame.prevRoomIndex >= 0 &&
+              frame.prevRoomIndex < sortedRooms.length
+                ? sortedRooms[frame.prevRoomIndex]
+                : null;
+
+            return (
               <div
-                className="h-full w-full will-change-transform"
+                className="pointer-events-none fixed inset-0 top-[72px] z-20 overflow-hidden bg-[#070A10] md:absolute md:inset-3 lg:inset-6 md:border md:border-[#C5A880]/30 md:shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
                 style={{
-                  transformOrigin: "50% 50%",
-                  transform: `translate3d(${frame.interiorPanX}%, calc(${frame.interiorPanY}% + ${frame.swayY}px), 0) scale(${frame.interiorScale}) rotateY(${frame.interiorYawDeg}deg) rotateZ(${frame.swayRollDeg}deg)`,
+                  opacity: frame.interiorOpacity,
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activeTourRoom.imageUrl}
-                  alt={activeTourRoom.name}
-                  className="h-full w-full object-cover object-center select-none"
-                  draggable={false}
-                />
-              </div>
+                {/* Outgoing room base layer keeps viewport 100% indoors during doorway crossfade */}
+                {prevTourRoom && (
+                  <div
+                    className="absolute inset-0 h-full w-full will-change-transform"
+                    style={{
+                      transformOrigin: "50% 50%",
+                      transform: `translate3d(${frame.prevPanX}%, calc(${frame.prevPanY}% + ${frame.swayY}px), 0) scale(${frame.prevScale}) rotateY(${frame.prevYawDeg}deg) rotateZ(${frame.swayRollDeg}deg)`,
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={prevTourRoom.imageUrl}
+                      alt=""
+                      className="h-full w-full object-cover object-center select-none"
+                      draggable={false}
+                    />
+                  </div>
+                )}
 
-              {/* Subtle cinematic vignette & scrim */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070A10]/85 via-transparent to-[#070A10]/40" />
+                {/* Active incoming room glides smoothly over top */}
+                <div
+                  className="absolute inset-0 h-full w-full will-change-transform"
+                  style={{
+                    opacity: prevTourRoom ? frame.transitionProgress : 1,
+                    transformOrigin: "50% 50%",
+                    transform: `translate3d(${frame.interiorPanX}%, calc(${frame.interiorPanY}% + ${frame.swayY}px), 0) scale(${frame.interiorScale}) rotateY(${frame.interiorYawDeg}deg) rotateZ(${frame.swayRollDeg}deg)`,
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeTourRoom.imageUrl}
+                    alt={activeTourRoom.name}
+                    className="h-full w-full object-cover object-center select-none"
+                    draggable={false}
+                  />
+                </div>
 
-              {/* Subtle Lens / Gimbal Focal Indicator */}
-              <div className="pointer-events-none absolute right-4 top-4 inline-flex items-center gap-2 border border-white/15 bg-[#0B0B0D]/60 px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] text-[#C5A880] backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
-                <span>{frame.stage === "exit" ? "EXITING" : activeSweep.fovLabel}</span>
+                {/* Subtle cinematic vignette & scrim */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070A10]/85 via-transparent to-[#070A10]/40" />
+
+                {/* Subtle Lens / Gimbal Focal Indicator */}
+                <div className="pointer-events-none absolute right-4 top-4 inline-flex items-center gap-2 border border-white/15 bg-[#0B0B0D]/60 px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] text-[#C5A880] backdrop-blur-md">
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
+                  <span>{frame.stage === "exit" ? "EXITING" : activeSweep.fovLabel}</span>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Minimal Floating Tour Pill (desktop bottom-center of canvas) */}
           <AnimatePresence>
